@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hrinca's Wheel Changer 9000</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080808; --bg2: #0f0f0f; --bg3: #161616; --bg4: #1e1e1e;
+    --border: #2a2a2a; --accent: #ff6b00; --accent2: #ff9500;
+    --text: #f0f0f0; --text2: #999; --text3: #555;
+    --success: #00ff88; --danger: #ff3b3b;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Rajdhani', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 2rem 1rem; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px); pointer-events: none; z-index: 1000; }
+  body::after { content: ''; position: fixed; inset: 0; background-image: linear-gradient(rgba(255,107,0,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,107,0,0.03) 1px, transparent 1px); background-size: 40px 40px; pointer-events: none; z-index: 0; }
+  .container { max-width: 780px; margin: 0 auto; padding: 0 0 4rem; position: relative; z-index: 1; }
+  header { text-align: center; padding: 3rem 0 2.5rem; }
+  .header-eyebrow { font-family: 'Orbitron', monospace; font-size: 10px; letter-spacing: .4em; color: var(--accent); text-transform: uppercase; margin-bottom: 12px; animation: fadeUp .6s ease both; }
+  h1 { font-family: 'Orbitron', monospace; font-size: clamp(22px, 4vw, 38px); font-weight: 900; letter-spacing: .06em; line-height: 1.1; text-transform: uppercase; animation: fadeUp .6s .1s ease both; display: inline-block; }
+  h1 .accent { color: var(--accent); }
+  h1::after { content: ''; display: block; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent); margin-top: 10px; animation: expandLine .8s .5s ease both; transform-origin: center; }
+  @keyframes expandLine { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+  .header-sub { font-size: 13px; color: var(--text3); letter-spacing: .15em; text-transform: uppercase; margin-top: 12px; animation: fadeUp .6s .2s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .steps-track { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 2rem; }
+  .step-node { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .step-circle { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: 'Orbitron', monospace; font-size: 11px; font-weight: 700; color: var(--text3); transition: all .3s; background: var(--bg2); }
+  .step-circle.done { border-color: var(--accent); color: var(--accent); background: rgba(255,107,0,.08); box-shadow: 0 0 12px rgba(255,107,0,.2); }
+  .step-label { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); transition: color .3s; white-space: nowrap; }
+  .step-node.done .step-label { color: var(--accent); }
+  .step-line { flex: 1; height: 1px; background: var(--border); margin: 0 6px; margin-bottom: 18px; max-width: 40px; transition: background .3s; }
+  .step-line.done { background: var(--accent); }
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; transition: border-color .2s; }
+  .panel:hover { border-color: #3a3a3a; }
+  .panel.filled { border-color: rgba(255,107,0,.3); }
+  .panel-head { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; background: var(--bg3); }
+  .panel-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .panel-title { font-family: 'Orbitron', monospace; font-size: 9px; letter-spacing: .2em; text-transform: uppercase; color: var(--text2); }
+  .drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 170px; cursor: pointer; padding: 1.5rem; transition: background .15s; position: relative; }
+  .drop-zone:hover { background: rgba(255,107,0,.03); }
+  .drop-zone.has-image { padding: 0; min-height: 170px; }
+  .drop-zone.drag-over { background: rgba(255,107,0,.06); }
+  .drop-icon-wrap { width: 48px; height: 48px; border: 1px solid var(--border); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; font-size: 20px; color: var(--text3); transition: all .2s; }
+  .drop-zone:hover .drop-icon-wrap { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 16px rgba(255,107,0,.15); }
+  .drop-text { font-size: 13px; color: var(--text2); font-weight: 500; letter-spacing: .05em; }
+  .drop-hint { font-size: 11px; color: var(--text3); margin-top: 4px; letter-spacing: .1em; text-transform: uppercase; }
+  .file-input { display: none; }
+  .preview-img { width: 100%; height: 170px; object-fit: contain; display: block; }
+  .rm-btn { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.7); border: 1px solid var(--border); border-radius: 3px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px; color: var(--text2); transition: all .15s; backdrop-filter: blur(4px); }
+  .rm-btn:hover { border-color: var(--danger); color: var(--danger); }
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; padding: 16px; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .card-title { font-family: 'Orbitron', monospace; font-size: 10px; letter-spacing: .25em; text-transform: uppercase; color: var(--text2); }
+  .card-badge { font-size: 10px; padding: 2px 8px; border-radius: 2px; background: rgba(255,107,0,.1); border: 1px solid rgba(255,107,0,.2); color: var(--accent); letter-spacing: .08em; font-family: 'Orbitron', monospace; }
+  .card-badge.green { background: rgba(0,255,136,.1); border-color: rgba(0,255,136,.2); color: var(--success); }
+  #canvas-container { background: var(--bg3); border-radius: 3px; overflow: hidden; min-height: 200px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); position: relative; }
+  #main-canvas { display: block; max-width: 100%; cursor: crosshair; }
+  .canvas-ph { text-align: center; padding: 3rem; }
+  .canvas-ph-icon { font-size: 36px; opacity: .2; margin-bottom: 10px; }
+  .canvas-ph-text { font-size: 13px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; }
+  .tools-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tbtn { font-family: 'Rajdhani', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: 5px 14px; border-radius: 3px; border: 1px solid var(--border); background: transparent; color: var(--text2); cursor: pointer; transition: all .15s; }
+  .tbtn:hover { border-color: #444; color: var(--text); background: var(--bg3); }
+  .tbtn.active { border-color: var(--accent); color: var(--accent); background: rgba(255,107,0,.08); }
+  .tbtn.danger { color: var(--danger); border-color: rgba(255,59,59,.3); }
+  .tbtn.danger:hover { background: rgba(255,59,59,.08); border-color: var(--danger); }
+  .tbtn:disabled { opacity: .3; cursor: not-allowed; }
+  .brush-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .brush-row label { font-size: 11px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; min-width: 70px; }
+  .brush-row span { font-family: 'Orbitron', monospace; font-size: 11px; color: var(--accent); min-width: 36px; }
+  input[type=range] { flex: 1; max-width: 140px; -webkit-appearance: none; height: 3px; background: var(--border); border-radius: 2px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; box-shadow: 0 0 8px rgba(255,107,0,.4); }
+  .field-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .field-label { font-size: 11px; color: var(--text3); letter-spacing: .12em; text-transform: uppercase; min-width: 90px; font-family: 'Orbitron', monospace; }
+  input[type=text], input[type=password] { flex: 1; font-family: 'Rajdhani', sans-serif; font-size: 13px; padding: 8px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; color: var(--text); outline: none; transition: border-color .15s; }
+  input[type=text]:focus, input[type=password]:focus { border-color: rgba(255,107,0,.5); }
+  textarea { width: 100%; font-family: 'Rajdhani', sans-serif; font-size: 13px; padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; color: var(--text); resize: vertical; min-height: 64px; outline: none; transition: border-color .15s; line-height: 1.5; }
+  textarea:focus { border-color: rgba(255,107,0,.5); }
+  textarea::placeholder, input::placeholder { color: var(--text3); }
+  .proxy-note { font-size: 11px; color: var(--text3); background: var(--bg3); border-radius: 3px; border: 1px solid var(--border); padding: 8px 12px; margin-top: 8px; line-height: 1.7; }
+  .proxy-note code { font-family: monospace; font-size: 11px; color: var(--accent); background: rgba(255,107,0,.08); padding: 1px 5px; border-radius: 2px; }
+  .action-bar { display: flex; gap: 10px; margin-top: 14px; }
+  .btn-generate { flex: 1; padding: 12px 20px; font-family: 'Orbitron', monospace; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; border: 1px solid var(--accent); background: rgba(255,107,0,.1); color: var(--accent); border-radius: 3px; cursor: pointer; transition: all .2s; position: relative; overflow: hidden; }
+  .btn-generate::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,107,0,.08), transparent); transform: translateX(-100%); transition: transform .4s; }
+  .btn-generate:hover::before { transform: translateX(100%); }
+  .btn-generate:hover { background: rgba(255,107,0,.18); box-shadow: 0 0 20px rgba(255,107,0,.2); }
+  .btn-generate:disabled { opacity: .25; cursor: not-allowed; border-color: var(--border); color: var(--text3); background: transparent; box-shadow: none; }
+  .btn-generate:disabled::before { display: none; }
+  .btn-outline { padding: 12px 16px; font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; border: 1px solid var(--border); background: transparent; color: var(--text2); border-radius: 3px; cursor: pointer; transition: all .15s; }
+  .btn-outline:hover { border-color: #444; color: var(--text); background: var(--bg3); }
+  .btn-automask { padding: 12px 16px; font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; border: 1px solid rgba(0,255,136,.3); background: rgba(0,255,136,.05); color: var(--success); border-radius: 3px; cursor: pointer; transition: all .15s; }
+  .btn-automask:hover { background: rgba(0,255,136,.1); box-shadow: 0 0 16px rgba(0,255,136,.15); }
+  .btn-automask:disabled { opacity: .3; cursor: not-allowed; }
+  .wheel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .wheel-thumb { aspect-ratio: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; padding: 6px; transition: all .15s; display: flex; align-items: center; justify-content: center; }
+  .wheel-thumb:hover { border-color: #444; background: var(--bg4); }
+  .wheel-thumb.selected { border-color: var(--accent); box-shadow: 0 0 12px rgba(255,107,0,.25); background: rgba(255,107,0,.06); }
+  .wheel-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .placement-hint { font-size: 11px; color: var(--text3); letter-spacing: .04em; margin-bottom: 10px; padding: 8px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; line-height: 1.6; transition: all .2s; }
+  .placement-hint.active { border-color: rgba(0,255,136,.3); color: var(--success); background: rgba(0,255,136,.04); }
+  .status { font-size: 12px; color: var(--text3); margin-top: 10px; min-height: 18px; letter-spacing: .08em; font-family: 'Orbitron', monospace; display: flex; align-items: center; gap: 8px; }
+  .status::before { content: '▸'; color: var(--accent); font-size: 10px; }
+  .status.error { color: var(--danger); }
+  .status.success { color: var(--success); }
+  .result-wrap { display: none; }
+  .result-wrap.visible { display: block; }
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .ccard { border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+  .ccard.after { border-color: rgba(255,107,0,.3); }
+  .ccard-label { font-family: 'Orbitron', monospace; font-size: 9px; letter-spacing: .2em; text-transform: uppercase; color: var(--text3); padding: 6px 10px; background: var(--bg3); border-bottom: 1px solid var(--border); }
+  .ccard.after .ccard-label { color: var(--accent); }
+  .ccard img { width: 100%; display: block; object-fit: contain; max-height: 220px; background: var(--bg3); }
+  .loading-box { display: none; flex-direction: column; align-items: center; justify-content: center; padding: 2.5rem; gap: 16px; }
+  .loading-box.visible { display: flex; }
+  .spinner-wrap { position: relative; width: 40px; height: 40px; }
+  .spinner-outer { width: 40px; height: 40px; border: 1.5px solid rgba(255,107,0,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
+  .spinner-inner { position: absolute; inset: 7px; border: 1.5px solid rgba(255,107,0,.1); border-bottom-color: var(--accent2); border-radius: 50%; animation: spin .6s linear infinite reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-msg { font-family: 'Orbitron', monospace; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+  .loading-sub { font-size: 12px; color: var(--text3); letter-spacing: .08em; }
+  .result-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .automask-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; z-index: 10; backdrop-filter: blur(2px); }
+  .automask-overlay.visible { display: flex; }
+  .automask-overlay .spinner-outer { width: 32px; height: 32px; border-color: rgba(0,255,136,.2); border-top-color: var(--success); }
+  .automask-overlay span { font-family: 'Orbitron', monospace; font-size: 10px; letter-spacing: .2em; color: var(--success); }
+  footer { text-align: center; padding: 2rem 0 0; font-family: 'Orbitron', monospace; font-size: 9px; letter-spacing: .25em; color: var(--text3); text-transform: uppercase; }
+  footer span { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-eyebrow">// AI-powered vehicle customization</div>
+    <h1>Hrinca's Wheel<br><span class="accent">Changer 9000</span></h1>
+    <p class="header-sub">Upload · Auto-Detect · Generate · Dominate</p>
+  </header>
+
+  <div class="steps-track">
+    <div class="step-node" id="sn1"><div class="step-circle" id="sc1">01</div><div class="step-label">Car</div></div>
+    <div class="step-line" id="sl1"></div>
+    <div class="step-node" id="sn2"><div class="step-circle" id="sc2">02</div><div class="step-label">Wheel</div></div>
+    <div class="step-line" id="sl2"></div>
+    <div class="step-node" id="sn3"><div class="step-circle" id="sc3">03</div><div class="step-label">Auto-Mask</div></div>
+    <div class="step-line" id="sl3"></div>
+    <div class="step-node" id="sn4"><div class="step-circle" id="sc4">04</div><div class="step-label">Prompt</div></div>
+    <div class="step-line" id="sl4"></div>
+    <div class="step-node" id="sn5"><div class="step-circle" id="sc5">05</div><div class="step-label">Generate</div></div>
+  </div>
+
+  <div class="upload-grid">
+    <div class="panel" id="car-panel">
+      <div class="panel-head"><div class="panel-dot"></div><div class="panel-title">Base vehicle</div></div>
+      <div class="drop-zone" id="car-drop" onclick="document.getElementById('car-input').click()">
+        <div class="drop-icon-wrap">🚗</div>
+        <div class="drop-text">Upload car photo</div>
+        <div class="drop-hint">PNG · JPG · WEBP</div>
+        <input type="file" id="car-input" class="file-input" accept="image/*">
+      </div>
+    </div>
+    <div class="panel" id="wheel-panel">
+      <div class="panel-head"><div class="panel-dot"></div><div class="panel-title">Wheel reference</div></div>
+      <div class="drop-zone" id="wheel-drop" onclick="document.getElementById('wheel-input').click()">
+        <div class="drop-icon-wrap">⚙️</div>
+        <div class="drop-text">Upload wheel image</div>
+        <div class="drop-hint">PNG · JPG · WEBP</div>
+        <input type="file" id="wheel-input" class="file-input" accept="image/*">
+      </div>
+    </div>
+  </div>
+
+  <!-- MASK SECTION -->
+  <div class="card">
+    <div class="card-head">
+      <div class="panel-dot"></div>
+      <div class="card-title">Wheel mask</div>
+      <div class="card-badge green" id="mask-badge">auto-detect ready</div>
+    </div>
+    <div id="canvas-container">
+      <div class="canvas-ph" id="canvas-ph">
+        <div class="canvas-ph-icon">🎯</div>
+        <div class="canvas-ph-text">Upload a car photo, then click Auto-Detect Wheels</div>
+      </div>
+      <canvas id="main-canvas" style="display:none"></canvas>
+      <div class="automask-overlay" id="automask-overlay">
+        <div class="spinner-wrap"><div class="spinner-outer"></div></div>
+        <span id="automask-msg">Detecting wheels...</span>
+      </div>
+    </div>
+    <div class="tools-row" id="tools-row" style="display:none">
+      <button class="tbtn active" id="btn-brush" onclick="setTool('brush')">⬤ Paint</button>
+      <button class="tbtn" id="btn-erase" onclick="setTool('erase')">◯ Erase</button>
+      <button class="tbtn danger" onclick="clearMask()">✕ Clear</button>
+      <div style="flex:1"></div>
+      <button class="tbtn" onclick="toggleMask()">◈ Toggle overlay</button>
+    </div>
+    <div class="brush-row" id="brush-row" style="display:none">
+      <label>Brush size</label>
+      <input type="range" id="brush-sz" min="5" max="80" value="28" step="1" oninput="updateBrush(this.value)">
+      <span id="brush-val">28px</span>
+    </div>
+    <div class="action-bar" style="margin-top:10px">
+      <button class="btn-automask" id="automask-btn" disabled onclick="runAutoMask()">⚡ Auto-Detect Wheels</button>
+      <button class="btn-outline" onclick="exportMask()">↓ Export Mask</button>
+    </div>
+    <div class="status" id="mask-status">Upload a car photo to enable auto wheel detection</div>
+  </div>
+
+  <!-- CONFIG -->
+  <div class="card">
+    <div class="card-head"><div class="panel-dot"></div><div class="card-title">System config</div><div class="card-badge">localhost:3001</div></div>
+    <div class="field-row">
+      <div class="field-label">Proxy URL</div>
+      <input type="text" id="proxy-url" value="http://localhost:3001/api/inpaint" style="font-family:monospace;font-size:12px">
+    </div>
+    <div class="proxy-note">Both must be running: <code>run_nvidia_gpu.bat</code> (ComfyUI) and <code>node server.js</code> (proxy)</div>
+    <div class="card-head" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);border-bottom:none;margin-bottom:8px;padding-bottom:0;">
+      <div class="panel-dot"></div><div class="card-title">Wheel descriptor prompt</div>
+    </div>
+    <textarea id="wheel-prompt" placeholder="e.g. deep dish chrome mesh spoke alloy wheels, mirror polished finish, low profile Michelin tires, photorealistic automotive photography, 8K"></textarea>
+    <div class="action-bar">
+      <button class="btn-generate" id="gen-btn" disabled onclick="handleGenerate()">⚡ Initiate Swap</button>
+      <button class="btn-outline" onclick="exportMask()">↓ Export Mask</button>
+    </div>
+    <div class="status" id="status">Awaiting input — upload car photo to begin</div>
+  </div>
+
+  <!-- WHEEL CATALOG & COMPOSITING -->
+  <div class="card">
+    <div class="card-head">
+      <div class="panel-dot"></div>
+      <div class="card-title">Wheel Catalog</div>
+      <div class="card-badge green" id="catalog-badge">loading...</div>
+    </div>
+    <div class="wheel-grid" id="wheel-grid"></div>
+    <div class="placement-hint" id="placement-hint">Select a wheel above, then on the car image: <b>drag</b> from a wheel's center outward to draw an ellipse matching its perspective, or <b>click</b> for a circle. Composite onto the bare-hub result for best output.</div>
+    <div class="brush-row" style="margin-bottom:10px">
+      <label>Click size</label>
+      <input type="range" id="wheel-radius" min="3" max="20" value="8" step="1" oninput="updateWheelRadius(this.value)">
+      <span id="wheel-radius-val">8%</span>
+    </div>
+    <div class="action-bar">
+      <button class="btn-generate" id="compose-btn" disabled onclick="handleCompose()">⚡ Composite Wheels</button>
+      <button class="btn-outline" onclick="clearPlacements()">✕ Clear Placements</button>
+    </div>
+    <div class="status" id="compose-status">Waiting for catalog...</div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="card result-wrap" id="result-section">
+    <div class="card-head"><div class="panel-dot"></div><div class="card-title">Render output</div><div class="card-badge">before / after</div></div>
+    <div class="loading-box" id="loading-box">
+      <div class="spinner-wrap"><div class="spinner-outer"></div><div class="spinner-inner"></div></div>
+      <div class="loading-msg" id="loading-msg">Initializing...</div>
+      <div class="loading-sub">SDXL + ControlNet running on your GPU</div>
+    </div>
+    <div id="compare-area" style="display:none">
+      <div class="compare-grid">
+        <div class="ccard"><div class="ccard-label">Before</div><img id="before-img" src="" alt="Original"></div>
+        <div class="ccard after"><div class="ccard-label">After — new wheels</div><img id="after-img" src="" alt="Result"></div>
+      </div>
+      <div class="result-actions">
+        <button class="btn-generate" style="flex:none;padding:10px 20px" onclick="downloadResult()">↓ Download</button>
+        <button class="btn-outline" onclick="tryAgain()">↺ New Generation</button>
+        <button class="btn-outline" onclick="resetAll()">⟳ Full Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <footer><span>Hrinca's Wheel Changer 9000</span> · YOLO + SAM Auto-Mask · SDXL + ControlNet · Local GPU</footer>
+</div>
+
+<script>
+let carImg=null,wheelImg=null,carDataUrl=null,resultUrl=null,maskDataUrl=null;
+let tool='brush',brushSize=28,isDrawing=false,showMask=true,hasMask=false;
+let lastX=0,lastY=0;
+// Wheel catalog & compositing state
+let wheelCatalog=[],selectedWheel=null,placements=[],wheelRadius=0.08,placementMode=false;
+let dragPlacement=null; // {cx,cy,rx,ry} normalized — the ellipse being dragged out
+const canvas=document.getElementById('main-canvas');
+const ctx=canvas.getContext('2d');
+const maskCanvas=document.createElement('canvas');
+const maskCtx=maskCanvas.getContext('2d');
+
+function setStatus(m,type='',el='status'){
+  const e=document.getElementById(el);
+  e.textContent=m; e.className='status'+(type?' '+type:'');
+}
+
+function updateSteps(){
+  const hasPrompt=document.getElementById('wheel-prompt').value.trim().length>0;
+  const steps=[!!carImg,!!wheelImg,hasMask,hasPrompt];
+  steps.forEach((done,i)=>{
+    const ci=i+1;
+    document.getElementById('sc'+ci).className='step-circle'+(done?' done':'');
+    document.getElementById('sn'+ci).className='step-node'+(done?' done':'');
+    if(ci<5) document.getElementById('sl'+ci).className='step-line'+(done?' done':'');
+  });
+  document.getElementById('gen-btn').disabled=!(carImg&&wheelImg&&hasMask&&hasPrompt);
+  document.getElementById('automask-btn').disabled=!carImg;
+  if(carImg) document.getElementById('car-panel').classList.add('filled');
+  else document.getElementById('car-panel').classList.remove('filled');
+  if(wheelImg) document.getElementById('wheel-panel').classList.add('filled');
+  else document.getElementById('wheel-panel').classList.remove('filled');
+}
+
+document.getElementById('wheel-prompt').addEventListener('input',updateSteps);
+
+function loadImageFile(file,cb){
+  const r=new FileReader();
+  r.onload=e=>{const img=new Image();img.onload=()=>cb(img,e.target.result);img.src=e.target.result};
+  r.readAsDataURL(file);
+}
+
+function setPreview(zoneId,dataUrl,type){
+  const z=document.getElementById(zoneId);
+  z.classList.add('has-image');z.onclick=null;
+  z.innerHTML=`<img class="preview-img" src="${dataUrl}"><button class="rm-btn" onclick="removeImg('${type}')">✕</button>`;
+}
+
+function removeImg(type){
+  if(type==='car'){
+    carImg=null;carDataUrl=null;
+    rebuildZone('car-drop','car-input','car','<div class="drop-icon-wrap">🚗</div><div class="drop-text">Upload car photo</div><div class="drop-hint">PNG · JPG · WEBP</div>');
+    hideCanvas();hasMask=false;
+    // Wheel placements are tied to the car image — clear them
+    placements=[];placementMode=false;
+    document.getElementById('compose-btn').disabled=true;
+  } else {
+    wheelImg=null;
+    rebuildZone('wheel-drop','wheel-input','wheel','<div class="drop-icon-wrap">⚙️</div><div class="drop-text">Upload wheel image</div><div class="drop-hint">PNG · JPG · WEBP</div>');
+  }
+  updateSteps();
+}
+
+function rebuildZone(zoneId,inputId,type,inner){
+  const z=document.getElementById(zoneId);
+  z.classList.remove('has-image');
+  z.onclick=()=>document.getElementById(inputId).click();
+  z.innerHTML=inner+`<input type="file" id="${inputId}" class="file-input" accept="image/*">`;
+  document.getElementById(inputId).addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0],type)});
+}
+
+function handleFile(file,type){
+  loadImageFile(file,(img,dataUrl)=>{
+    if(type==='car'){
+      carImg=img;carDataUrl=dataUrl;
+      setPreview('car-drop',dataUrl,'car');
+      initCanvas(img);
+      setStatus('Car photo loaded — click Auto-Detect Wheels','','mask-status');
+      setStatus('Car photo loaded');
+    } else {
+      wheelImg=img;
+      setPreview('wheel-drop',dataUrl,'wheel');
+      setStatus(carImg?'Wheel reference loaded — generate when ready':'Wheel reference loaded — upload a car photo next');
+    }
+    updateSteps();
+  });
+}
+
+function setupDropZone(dropId,inputId,type){
+  const z=document.getElementById(dropId),inp=document.getElementById(inputId);
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag-over')});
+  z.addEventListener('dragleave',()=>z.classList.remove('drag-over'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))handleFile(f,type)});
+  inp.addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0],type)});
+}
+
+function initCanvas(img){
+  const cont=document.getElementById('canvas-container');
+  const maxW=cont.clientWidth||720;
+  const scale=Math.min(1,maxW/img.naturalWidth);
+  canvas.width=Math.round(img.naturalWidth*scale);
+  canvas.height=Math.round(img.naturalHeight*scale);
+  maskCanvas.width=canvas.width;maskCanvas.height=canvas.height;
+  maskCtx.clearRect(0,0,maskCanvas.width,maskCanvas.height);
+  hasMask=false;drawComp();
+  document.getElementById('canvas-ph').style.display='none';
+  canvas.style.display='block';
+  document.getElementById('tools-row').style.display='flex';
+  document.getElementById('brush-row').style.display='flex';
+}
+
+function hideCanvas(){
+  canvas.style.display='none';
+  document.getElementById('canvas-ph').style.display='block';
+  document.getElementById('tools-row').style.display='none';
+  document.getElementById('brush-row').style.display='none';
+}
+
+function drawComp(){
+  if(!carImg)return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(carImg,0,0,canvas.width,canvas.height);
+  if(showMask){ctx.save();ctx.globalAlpha=0.55;ctx.drawImage(maskCanvas,0,0);ctx.restore()}
+  // Wheel placement ellipses (normalized coords → canvas pixels)
+  ctx.save();
+  placements.forEach((p,i)=>drawPlacementEllipse(p,i+1,false));
+  if(dragPlacement)drawPlacementEllipse(dragPlacement,placements.length+1,true);
+  ctx.restore();
+}
+
+function drawPlacementEllipse(p,label,isPreview){
+  const cx=p.cx*canvas.width, cy=p.cy*canvas.height;
+  const rx=p.rx*canvas.width, ry=p.ry*canvas.height;
+  if(rx<1||ry<1)return;
+  ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+  ctx.fillStyle=isPreview?'rgba(0,255,136,0.06)':'rgba(0,255,136,0.10)';ctx.fill();
+  ctx.strokeStyle='rgba(0,255,136,0.9)';ctx.lineWidth=2;
+  if(isPreview)ctx.setLineDash([6,4]);
+  ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.arc(cx,cy,3,0,Math.PI*2);ctx.fillStyle='rgba(0,255,136,1)';ctx.fill();
+  if(!isPreview){
+    ctx.fillStyle='#00ff88';ctx.font='bold 13px Orbitron, monospace';
+    ctx.fillText(String(label),cx+rx+5,cy+4);
+  }
+}
+
+function applyMaskFromDataUrl(dataUrl){
+  const img=new Image();
+  img.onload=()=>{
+    maskCtx.clearRect(0,0,maskCanvas.width,maskCanvas.height);
+    // Draw white where mask is white
+    maskCtx.drawImage(img,0,0,maskCanvas.width,maskCanvas.height);
+    // Tint orange for visibility
+    maskCtx.globalCompositeOperation='source-in';
+    maskCtx.fillStyle='rgba(255,107,0,1)';
+    maskCtx.fillRect(0,0,maskCanvas.width,maskCanvas.height);
+    maskCtx.globalCompositeOperation='source-over';
+    hasMask=true;
+    drawComp();
+    updateSteps();
+  };
+  img.src=dataUrl;
+}
+
+async function runAutoMask(){
+  if(!carImg)return;
+  const proxyBase=document.getElementById('proxy-url').value.replace('/api/inpaint','');
+  const overlay=document.getElementById('automask-overlay');
+  const btn=document.getElementById('automask-btn');
+  btn.disabled=true;
+  overlay.classList.add('visible');
+  setStatus('Running YOLO + SAM wheel detection...','','mask-status');
+
+  const msgs=['Detecting wheels...','Running YOLO...','Generating SAM mask...','Refining edges...'];
+  let mi=0;
+  const interval=setInterval(()=>{
+    mi=(mi+1)%msgs.length;
+    document.getElementById('automask-msg').textContent=msgs[mi];
+  },2000);
+
+  try{
+    const res=await fetch(proxyBase+'/api/automask',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({carImage:carDataUrl})
+    });
+    clearInterval(interval);
+    if(!res.ok){
+      const j=await res.json();
+      throw new Error(j.error||'Auto-mask failed');
+    }
+    const data=await res.json();
+    maskDataUrl=data.mask;
+    applyMaskFromDataUrl(maskDataUrl);
+    overlay.classList.remove('visible');
+    btn.disabled=false;
+    setStatus(`${data.count} wheel(s) detected and masked ✓`,'success','mask-status');
+    setStatus(`Auto-mask complete — ${data.count} wheel(s) detected`,'success');
+  }catch(err){
+    clearInterval(interval);
+    overlay.classList.remove('visible');
+    btn.disabled=false;
+    setStatus('Auto-mask error: '+err.message,'error','mask-status');
+    setStatus('Auto-mask failed — you can paint the mask manually','error');
+  }
+}
+
+function getPos(e){
+  const r=canvas.getBoundingClientRect();
+  const sx=canvas.width/r.width,sy=canvas.height/r.height;
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  return{x:(cx-r.left)*sx,y:(cy-r.top)*sy};
+}
+
+function paint(x,y,fx,fy){
+  maskCtx.globalCompositeOperation=tool==='erase'?'destination-out':'source-over';
+  maskCtx.strokeStyle='rgba(255,107,0,0.9)';
+  maskCtx.lineWidth=brushSize;maskCtx.lineCap='round';maskCtx.lineJoin='round';
+  maskCtx.beginPath();maskCtx.moveTo(fx,fy);maskCtx.lineTo(x,y);maskCtx.stroke();
+  if(tool!=='erase')hasMask=true;
+  drawComp();updateSteps();
+}
+
+canvas.addEventListener('mousedown',e=>{
+  if(placementMode){startPlacementDrag(getPos(e));return;}
+  isDrawing=true;const p=getPos(e);lastX=p.x;lastY=p.y;paint(p.x,p.y,p.x,p.y)
+});
+canvas.addEventListener('mousemove',e=>{
+  if(placementMode){if(dragPlacement)updatePlacementDrag(getPos(e));return;}
+  if(!isDrawing)return;const p=getPos(e);paint(p.x,p.y,lastX,lastY);lastX=p.x;lastY=p.y
+});
+canvas.addEventListener('mouseup',e=>{
+  if(placementMode){if(dragPlacement)endPlacementDrag();return;}
+  isDrawing=false
+});
+canvas.addEventListener('mouseleave',()=>{
+  isDrawing=false;
+  if(placementMode&&dragPlacement)endPlacementDrag();
+});
+canvas.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(placementMode){startPlacementDrag(getPos(e));return;}
+  isDrawing=true;const p=getPos(e);lastX=p.x;lastY=p.y;paint(p.x,p.y,p.x,p.y)
+},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(placementMode){if(dragPlacement)updatePlacementDrag(getPos(e));return;}
+  if(!isDrawing)return;const p=getPos(e);paint(p.x,p.y,lastX,lastY);lastX=p.x;lastY=p.y
+},{passive:false});
+canvas.addEventListener('touchend',e=>{
+  if(placementMode){if(dragPlacement)endPlacementDrag();return;}
+  isDrawing=false
+});
+
+function setTool(t){
+  tool=t;
+  // Picking a paint tool exits wheel-placement mode
+  if(placementMode){
+    placementMode=false;
+    const hint=document.getElementById('placement-hint');
+    if(hint){hint.classList.remove('active');hint.textContent='Select a wheel above, then click on the car image to place each wheel.';}
+  }
+  document.getElementById('btn-brush').className=t==='brush'?'tbtn active':'tbtn';
+  document.getElementById('btn-erase').className=t==='erase'?'tbtn active':'tbtn';
+  canvas.style.cursor=t==='erase'?'cell':'crosshair';
+}
+function updateBrush(v){brushSize=parseInt(v);document.getElementById('brush-val').textContent=v+'px'}
+function clearMask(){maskCtx.clearRect(0,0,maskCanvas.width,maskCanvas.height);hasMask=false;drawComp();updateSteps();setStatus('Mask cleared','','mask-status')}
+function toggleMask(){showMask=!showMask;drawComp()}
+
+function getMaskDataUrl(){
+  const exp=document.createElement('canvas');
+  exp.width=maskCanvas.width;exp.height=maskCanvas.height;
+  const ec=exp.getContext('2d');
+  ec.fillStyle='black';ec.fillRect(0,0,exp.width,exp.height);
+  // Draw mask as white
+  const tmp=document.createElement('canvas');
+  tmp.width=maskCanvas.width;tmp.height=maskCanvas.height;
+  const tc=tmp.getContext('2d');
+  tc.drawImage(maskCanvas,0,0);
+  tc.globalCompositeOperation='source-in';
+  tc.fillStyle='white';tc.fillRect(0,0,tmp.width,tmp.height);
+  ec.drawImage(tmp,0,0);
+  return exp.toDataURL('image/png');
+}
+
+function exportMask(){
+  if(!carImg){setStatus('Upload a car photo first','error');return}
+  const a=document.createElement('a');a.download='wheel-mask.png';a.href=getMaskDataUrl();a.click();
+  setStatus('Mask exported');
+}
+
+const loadingMsgs=['Uploading to ComfyUI...','Running SDXL inpainting...','Depth ControlNet processing...','Canny edge guidance...','GPU sampling steps...','Decoding result...'];
+
+async function handleGenerate(){
+  const prompt=document.getElementById('wheel-prompt').value.trim();
+  const proxyUrl=document.getElementById('proxy-url').value.trim();
+  if(!carImg||!hasMask||!prompt||!proxyUrl)return;
+
+  document.getElementById('result-section').classList.add('visible');
+  document.getElementById('loading-box').classList.add('visible');
+  document.getElementById('compare-area').style.display='none';
+  setStatus('Transmitting to local GPU...');
+
+  let mi=0;
+  document.getElementById('loading-msg').textContent=loadingMsgs[0];
+  const msgInt=setInterval(()=>{
+    mi=Math.min(mi+1,loadingMsgs.length-1);
+    document.getElementById('loading-msg').textContent=loadingMsgs[mi];
+  },5000);
+
+  try{
+    const res=await fetch(proxyUrl,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({carImage:carDataUrl,maskImage:getMaskDataUrl(),prompt})
+    });
+    clearInterval(msgInt);
+    if(!res.ok){
+      let msg=`Error ${res.status}`;
+      try{const j=await res.json();msg=j.error||j.message||msg}catch(e){}
+      throw new Error(msg);
+    }
+    const blob=await res.blob();
+    resultUrl=URL.createObjectURL(blob);
+    document.getElementById('before-img').src=carDataUrl;
+    document.getElementById('after-img').src=resultUrl;
+    document.getElementById('loading-box').classList.remove('visible');
+    document.getElementById('compare-area').style.display='block';
+    document.getElementById('sc5').className='step-circle done';
+    document.getElementById('sn5').className='step-node done';
+    setStatus('Render complete — new wheels applied successfully','success');
+  }catch(err){
+    clearInterval(msgInt);
+    document.getElementById('loading-box').classList.remove('visible');
+    document.getElementById('result-section').classList.remove('visible');
+    setStatus('Error: '+err.message,'error');
+  }
+}
+
+function downloadResult(){
+  if(!resultUrl)return;
+  const a=document.createElement('a');a.download='hrinca-wheel-swap.png';a.href=resultUrl;a.click();
+}
+
+function tryAgain(){
+  document.getElementById('result-section').classList.remove('visible');
+  document.getElementById('wheel-prompt').focus();
+  setStatus('Ready for new generation');
+}
+
+function resetAll(){
+  removeImg('car');removeImg('wheel');
+  document.getElementById('wheel-prompt').value='';
+  document.getElementById('result-section').classList.remove('visible');
+  hasMask=false;resultUrl=null;maskDataUrl=null;
+  // Reset compositing state
+  placements=[];selectedWheel=null;placementMode=false;
+  document.querySelectorAll('.wheel-thumb').forEach(t=>t.classList.remove('selected'));
+  document.getElementById('compose-btn').disabled=true;
+  const hint=document.getElementById('placement-hint');
+  if(hint){hint.classList.remove('active');hint.textContent='Select a wheel above, then click on the car image to place each wheel.';}
+  updateSteps();
+  setStatus('System reset — awaiting new input');
+}
+
+// ---- Wheel catalog & compositing ----
+function getProxyBase(){
+  return document.getElementById('proxy-url').value.trim().replace('/api/inpaint','');
+}
+
+// Convert any URL (blob:, http:, data:) into a data URL for sending to the server
+async function toDataUrl(url){
+  if(url.startsWith('data:'))return url;
+  const blob=await(await fetch(url)).blob();
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(r.result);
+    r.onerror=rej;
+    r.readAsDataURL(blob);
+  });
+}
+
+async function loadWheelCatalog(){
+  const badge=document.getElementById('catalog-badge');
+  try{
+    const res=await fetch(getProxyBase()+'/api/wheels');
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    wheelCatalog=(data.wheels||[]).map(w=>({name:w.name,url:getProxyBase()+w.url}));
+    renderWheelGrid();
+    setStatus(wheelCatalog.length?'Select a wheel to begin placement':'Catalog is empty — add wheels to wheels/catalog/','',
+      'compose-status');
+  }catch(err){
+    badge.textContent='offline';
+    document.getElementById('wheel-grid').innerHTML=
+      '<div style="color:var(--text3);font-size:12px;grid-column:1/-1">Catalog unavailable — is server.js running?</div>';
+    setStatus('Could not load catalog: '+err.message,'error','compose-status');
+  }
+}
+
+function renderWheelGrid(){
+  const grid=document.getElementById('wheel-grid');
+  const badge=document.getElementById('catalog-badge');
+  if(!wheelCatalog.length){
+    grid.innerHTML='<div style="color:var(--text3);font-size:12px;grid-column:1/-1">No wheels in catalog</div>';
+    badge.textContent='0 wheels';
+    return;
+  }
+  grid.innerHTML='';
+  wheelCatalog.forEach(w=>{
+    const div=document.createElement('div');
+    div.className='wheel-thumb';
+    div.title=w.name;
+    div.innerHTML='<img src="'+w.url+'" alt="'+w.name+'">';
+    div.onclick=()=>selectWheelFromCatalog(w,div);
+    grid.appendChild(div);
+  });
+  badge.textContent=wheelCatalog.length+' wheels';
+}
+
+function selectWheelFromCatalog(w,el){
+  selectedWheel=w;
+  document.querySelectorAll('.wheel-thumb').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');
+  placementMode=true;
+  const hint=document.getElementById('placement-hint');
+  hint.classList.add('active');
+  hint.innerHTML='● Placement mode ON — <b>drag</b> from each wheel\'s center outward to match its ellipse shape (or click for a circle). Pick the Paint tool to exit.';
+  setStatus('Selected "'+w.name+'" — drag on the car to place wheels','','compose-status');
+  document.getElementById('compose-btn').disabled=placements.length===0;
+}
+
+function startPlacementDrag(p){
+  if(!selectedWheel){setStatus('Select a wheel from the catalog first','error','compose-status');return;}
+  if(!carImg){setStatus('Upload a car photo first','error','compose-status');return;}
+  dragPlacement={cx:p.x/canvas.width,cy:p.y/canvas.height,rx:0,ry:0};
+}
+
+function updatePlacementDrag(p){
+  if(!dragPlacement)return;
+  const cxPx=dragPlacement.cx*canvas.width, cyPx=dragPlacement.cy*canvas.height;
+  dragPlacement.rx=Math.abs(p.x-cxPx)/canvas.width;
+  dragPlacement.ry=Math.abs(p.y-cyPx)/canvas.height;
+  drawComp();
+}
+
+function endPlacementDrag(){
+  if(!dragPlacement)return;
+  // A tiny drag counts as a click → drop a circular wheel at the slider size
+  if(dragPlacement.rx<0.01||dragPlacement.ry<0.01){
+    dragPlacement.rx=wheelRadius;
+    dragPlacement.ry=wheelRadius*canvas.width/canvas.height; // round on screen
+  }
+  placements.push({cx:dragPlacement.cx,cy:dragPlacement.cy,rx:dragPlacement.rx,ry:dragPlacement.ry});
+  dragPlacement=null;
+  drawComp();
+  document.getElementById('compose-btn').disabled=false;
+  setStatus(placements.length+' wheel(s) placed — drag = ellipse, click = circle','success','compose-status');
+}
+
+function clearPlacements(){
+  placements=[];dragPlacement=null;
+  drawComp();
+  document.getElementById('compose-btn').disabled=true;
+  setStatus('Placements cleared','','compose-status');
+}
+
+function updateWheelRadius(val){
+  wheelRadius=parseInt(val)/100;
+  document.getElementById('wheel-radius-val').textContent=val+'%';
+}
+
+async function handleCompose(){
+  if(!selectedWheel||placements.length===0)return;
+  const btn=document.getElementById('compose-btn');
+  btn.disabled=true;
+  setStatus('Compositing '+placements.length+' wheel(s)...','','compose-status');
+  try{
+    // Composite onto the bare-hub result if one exists, else the original car
+    const baseUrl=resultUrl?await toDataUrl(resultUrl):carDataUrl;
+    const wheelDataUrl=await toDataUrl(selectedWheel.url);
+    // The painted mask defines the wheel-arch opening — send it so the
+    // compositor can clip the wheel into the arch instead of pasting on top
+    const maskUrl=hasMask?getMaskDataUrl():null;
+    const res=await fetch(getProxyBase()+'/api/compose',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({carImage:baseUrl,wheelImage:wheelDataUrl,positions:placements,shadow:true,maskImage:maskUrl})
+    });
+    if(!res.ok){
+      let msg='Error '+res.status;
+      try{const j=await res.json();msg=j.error||msg}catch(e){}
+      throw new Error(msg);
+    }
+    const data=await res.json();
+    resultUrl=data.result; // data URL
+    document.getElementById('before-img').src=baseUrl;
+    document.getElementById('after-img').src=data.result;
+    document.getElementById('result-section').classList.add('visible');
+    document.getElementById('loading-box').classList.remove('visible');
+    document.getElementById('compare-area').style.display='block';
+    setStatus('Wheels composited ✓','success','compose-status');
+    document.getElementById('result-section').scrollIntoView({behavior:'smooth'});
+  }catch(err){
+    setStatus('Compose error: '+err.message,'error','compose-status');
+  }
+  btn.disabled=false;
+}
+
+setupDropZone('car-drop','car-input','car');
+setupDropZone('wheel-drop','wheel-input','wheel');
+updateSteps();
+loadWheelCatalog();
+</script>
+</body>
+</html>

@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hrinca's Wheel Changer 9000</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --bg-1: #121214;
+    --bg-2: #18181b;
+    --bg-3: #1f1f23;
+    --border: #2a2a30;
+    --border-hi: #3a3a42;
+    --text: #ececee;
+    --text-2: #9a9aa2;
+    --text-3: #5c5c66;
+    --accent: #e63946;
+    --accent-hi: #ff5965;
+    --accent-dim: rgba(230,57,70,.12);
+    --good: #34d399;
+    --radius: 10px;
+    --radius-sm: 7px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Chakra Petch', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  /* ---- Japan-inspired soft background ---- */
+  /* Layer 1: warm sun gradient (top-right) + cool gradient (bottom-left) */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(circle 600px at 88% 8%, rgba(230,57,70,.10), transparent 70%),
+      radial-gradient(circle 480px at 8% 92%, rgba(230,57,70,.04), transparent 65%);
+    pointer-events: none; z-index: 0;
+  }
+  /* Layer 2: subtle seigaiha (Japanese wave) pattern at very low opacity */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><g fill='none' stroke='%23e63946' stroke-width='1' stroke-linecap='round' opacity='1'><circle cx='60' cy='60' r='56'/><circle cx='60' cy='60' r='42'/><circle cx='60' cy='60' r='28'/><circle cx='60' cy='60' r='14'/></g></svg>");
+    background-size: 120px 120px;
+    background-position: center;
+    opacity: .028;
+    pointer-events: none; z-index: 0;
+    mask-image: linear-gradient(180deg, transparent, black 35%, black 65%, transparent);
+    -webkit-mask-image: linear-gradient(180deg, transparent, black 35%, black 65%, transparent);
+  }
+
+  /* ---- Mt. Fuji silhouette bg ornament ---- */
+  .bg-fuji {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    width: 100%;
+    height: 50vh;             /* covers lower half of viewport */
+    min-height: 280px;
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;               /* between body bg pseudo-elements and .app */
+    color: #f5f5f7;           /* SVG mountain uses currentColor */
+    opacity: 0.045;           /* big transparency — barely there */
+    /* Soft vertical fade so the top of the mountain dissolves into the page */
+    mask-image: linear-gradient(180deg, transparent 0%, black 25%, black 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 25%, black 100%);
+    animation: fujiFadeIn 1.6s cubic-bezier(.2,.7,.2,1) backwards;
+    animation-delay: .3s;
+  }
+  .bg-fuji svg {
+    display: block;
+    width: 100%; height: 100%;
+  }
+  @keyframes fujiFadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 0.045; transform: translateY(0); }
+  }
+
+  /* ---- Page-load fade-in (cascades down the page) ---- */
+  @keyframes pageFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  header, .section, .generate-bar, .status-line, .result-section,
+  .history-section, footer {
+    animation: pageFadeIn .6s cubic-bezier(.2,.7,.2,1) backwards;
+  }
+  header           { animation-delay: 0s; }
+  .section:nth-of-type(1) { animation-delay: .08s; }
+  .section:nth-of-type(2) { animation-delay: .14s; }
+  .section:nth-of-type(3) { animation-delay: .20s; }
+  .generate-bar    { animation-delay: .26s; }
+  .status-line     { animation-delay: .30s; }
+  .history-section { animation-delay: .36s; }
+  footer           { animation-delay: .40s; }
+
+  /* ---- Global processing progress bar ---- */
+  .progress-bar {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: rgba(230,57,70,.10);
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0;
+    transition: opacity .25s ease;
+  }
+  .progress-bar.active { opacity: 1; }
+  .progress-bar::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg,
+      transparent 0%,
+      var(--accent) 40%,
+      var(--accent-hi) 55%,
+      var(--accent) 70%,
+      transparent 100%);
+    transform: translateX(-100%);
+    animation: progressShimmer 1.4s cubic-bezier(.4,.0,.6,1) infinite;
+  }
+  @keyframes progressShimmer {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(100%); }
+  }
+
+  /* ---- Body busy state: subtle dim, no big spinners ---- */
+  body.busy .card,
+  body.busy .upload-zone,
+  body.busy .ba-slider {
+    transition: opacity .2s ease;
+  }
+  body.busy .upload-preview { transition: filter .25s ease; }
+  .app { max-width: 1080px; margin: 0 auto; padding: 0 24px 96px; position: relative; z-index: 1; }
+
+  /* ---- Header ---- */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 0 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 36px; height: 36px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), #b81e2c);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; box-shadow: 0 4px 16px rgba(230,57,70,.3);
+    transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease;
+  }
+  .brand-mark:hover {
+    transform: rotate(45deg);
+    box-shadow: 0 4px 22px rgba(230,57,70,.5);
+  }
+  .brand-text h1 {
+    font-size: 16px; font-weight: 800; letter-spacing: -.01em;
+    background: linear-gradient(180deg, var(--text), var(--text-2));
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+  }
+  .brand-text p { font-size: 10px; color: var(--text-3); font-weight: 500; letter-spacing: .14em; margin-top: 1px; }
+  .header-status {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12px; color: var(--text-2); font-weight: 500;
+    padding: 6px 12px; background: var(--bg-1); border: 1px solid var(--border);
+    border-radius: 100px;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); transition: background .3s; }
+  .status-dot.online { background: var(--good); box-shadow: 0 0 8px var(--good); }
+
+  /* ---- Section ---- */
+  .section { margin-bottom: 16px; }
+  .section-head {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+  }
+  .section-num {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: var(--bg-2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--text-3);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .section-num.done { background: var(--accent-dim); border-color: rgba(230,57,70,.4); color: var(--accent-hi); }
+  .section-title { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+  .section-sub { font-size: 12px; color: var(--text-3); margin-left: auto; font-weight: 500; }
+
+  .card {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    transition: border-color .25s ease, box-shadow .25s ease;
+  }
+  .card:hover { border-color: var(--border-hi); }
+
+  /* ---- Upload grid ---- */
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .upload-zone {
+    border: 1.5px dashed var(--border-hi);
+    border-radius: var(--radius-sm);
+    min-height: 230px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: all .18s; position: relative; overflow: hidden;
+    background: var(--bg-2);
+  }
+  .upload-zone:hover { border-color: var(--accent); background: var(--bg-3); }
+  .upload-zone.dragover { border-color: var(--accent); background: var(--accent-dim); }
+  .upload-zone.has-image { border-style: solid; border-color: var(--border); padding: 0; cursor: default; }
+  .upload-icon { font-size: 26px; margin-bottom: 10px; opacity: .5; }
+  .upload-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .upload-hint { font-size: 11px; color: var(--text-3); margin-top: 3px; }
+  .upload-preview { width: 100%; height: 230px; object-fit: contain; display: block; background: var(--bg-2); }
+  .zone-remove {
+    position: absolute; top: 8px; right: 8px; z-index: 3;
+    width: 26px; height: 26px; border-radius: 6px;
+    background: rgba(10,10,12,.85); border: 1px solid var(--border-hi);
+    color: var(--text-2); cursor: pointer; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(6px); transition: all .15s;
+  }
+  .zone-remove:hover { color: var(--accent-hi); border-color: var(--accent); }
+  .zone-extract-face {
+    position: absolute; bottom: 8px; right: 8px; z-index: 3;
+    padding: 5px 10px; border-radius: 5px;
+    background: rgba(10,10,12,.85); color: var(--text-2);
+    border: 1px solid var(--border-hi);
+    font-size: 10px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; cursor: pointer; backdrop-filter: blur(6px);
+    transition: all .15s;
+  }
+  .zone-extract-face:hover { color: var(--accent-hi); border-color: var(--accent); background: rgba(230,57,70,.12); }
+  .zone-extract-face:disabled { opacity: .5; cursor: progress; }
+  .zone-tag {
+    position: absolute; top: 8px; left: 8px; z-index: 3;
+    font-size: 10px; font-weight: 600; letter-spacing: .04em;
+    padding: 3px 8px; border-radius: 5px;
+    background: rgba(10,10,12,.85); border: 1px solid var(--border);
+    color: var(--text-2); backdrop-filter: blur(6px);
+  }
+
+  /* ---- Wheel source tabs ---- */
+  .wheel-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .wheel-tab {
+    flex: 1; padding: 7px; font-size: 12px; font-weight: 600;
+    background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text-3); cursor: pointer;
+    transition: all .15s;
+  }
+  .wheel-tab:hover { color: var(--text-2); }
+  .wheel-tab.active { background: var(--accent-dim); border-color: rgba(230,57,70,.4); color: var(--accent-hi); }
+  .wheel-library {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 7px; max-height: 230px; overflow-y: auto; padding: 2px;
+  }
+  .lib-thumb {
+    aspect-ratio: 1; background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); cursor: pointer; padding: 5px;
+    display: flex; align-items: center; justify-content: center; transition: all .15s;
+  }
+  .lib-thumb:hover { border-color: var(--border-hi); }
+  .lib-thumb.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(230,57,70,.25); }
+  .lib-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+  /* ---- Canvas / placement ---- */
+  .canvas-wrap {
+    background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); overflow: hidden;
+    min-height: 200px; display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  #canvas { display: block; max-width: 100%; cursor: crosshair; }
+  .canvas-empty { text-align: center; padding: 48px 24px; color: var(--text-3); }
+  .canvas-empty-icon { font-size: 30px; opacity: .35; margin-bottom: 8px; }
+  .canvas-empty p { font-size: 12px; }
+  .canvas-overlay {
+    position: absolute; inset: 0; background: rgba(10,10,12,.78);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; backdrop-filter: blur(3px); z-index: 5;
+  }
+  .canvas-overlay.show { display: flex; }
+  .spinner {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 2.5px solid var(--border); border-top-color: var(--accent);
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay-text { font-size: 12px; color: var(--text-2); font-weight: 600; }
+
+  .toolbar { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tool-btn {
+    font-family: 'Chakra Petch', sans-serif; font-size: 12px; font-weight: 600;
+    padding: 6px 12px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--bg-2);
+    color: var(--text-2); cursor: pointer; transition: all .15s;
+  }
+  .tool-btn:hover { border-color: var(--border-hi); color: var(--text); }
+  .tool-btn.active { background: var(--accent-dim); border-color: rgba(230,57,70,.4); color: var(--accent-hi); }
+  .tool-btn.accent { border-color: rgba(230,57,70,.4); color: var(--accent-hi); }
+  .tool-btn.accent:hover { background: var(--accent-dim); }
+  .tool-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .tool-sep { flex: 1; }
+  .brush-control { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .brush-control label { font-size: 11px; color: var(--text-3); font-weight: 600; }
+  .brush-control output { font-size: 11px; color: var(--accent-hi); font-family: 'JetBrains Mono', monospace; min-width: 38px; }
+
+  /* (Old generic range slider styles removed — they were leftover from the
+     brush-size control and were capping the wheel-size slider at 180px.) */
+
+  /* ---- Settings grid ---- */
+  .settings-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field-label {
+    font-size: 11px; font-weight: 600; color: var(--text-3);
+    letter-spacing: .02em; text-transform: uppercase;
+  }
+  .field select {
+    font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 500;
+    padding: 8px 10px; background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text); cursor: pointer;
+    outline: none; transition: border-color .15s;
+  }
+  .field select:focus { border-color: var(--accent); }
+  .color-field {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 8px; background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .color-field input[type=color] {
+    -webkit-appearance: none; appearance: none; border: none;
+    width: 28px; height: 28px; border-radius: 6px; cursor: pointer; background: none;
+  }
+  .color-field input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-field input[type=color]::-webkit-color-swatch { border: 1px solid var(--border-hi); border-radius: 6px; }
+  .color-field input[type=text] {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    background: none; border: none; color: var(--text-2); outline: none; width: 100%;
+  }
+
+  /* ---- Generate ---- */
+  .generate-bar { margin-top: 18px; display: flex; gap: 10px; }
+  .btn-generate {
+    flex: 1; padding: 14px; font-family: 'Chakra Petch', sans-serif;
+    font-size: 14px; font-weight: 700; letter-spacing: .01em;
+    border: 1px solid var(--accent); border-radius: var(--radius-sm); cursor: pointer;
+    background: var(--accent); color: white;
+    transition: background-color .2s ease, transform .15s ease, border-color .2s ease;
+  }
+  .btn-generate:hover:not(:disabled) {
+    background: var(--accent-hi); border-color: var(--accent-hi);
+    transform: translateY(-1px);
+  }
+  .btn-generate:disabled { opacity: .3; cursor: not-allowed; }
+  .btn-secondary {
+    padding: 14px 18px; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--bg-2);
+    color: var(--text-2); border-radius: var(--radius-sm); cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-secondary:hover { border-color: var(--border-hi); color: var(--text); }
+
+  .status-line {
+    font-size: 12px; color: var(--text-3); margin-top: 10px;
+    font-weight: 500; min-height: 17px;
+  }
+  .status-line.error { color: var(--accent-hi); }
+  .status-line.success { color: var(--good); }
+
+  /* ---- Result mode toggle + slider ---- */
+  .result-mode-row { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
+  .result-mode-btn {
+    font-size: 11px; font-weight: 600; padding: 6px 12px;
+    border-radius: var(--radius-sm); border: 1px solid var(--border);
+    background: var(--bg-2); color: var(--text-3); cursor: pointer;
+    transition: all .15s;
+  }
+  .result-mode-btn:hover { color: var(--text-2); }
+  .result-mode-btn.active { background: var(--accent-dim); border-color: rgba(230,57,70,.4); color: var(--accent-hi); }
+
+  .ba-slider {
+    position: relative;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    cursor: ew-resize;
+    user-select: none;
+    --split: 50%;
+  }
+  .ba-slider .ba-img {
+    display: block; width: 100%;
+    user-select: none; -webkit-user-drag: none;
+  }
+  .ba-slider .ba-before { position: relative; }
+  .ba-slider .ba-after {
+    position: absolute; top: 0; left: 0;
+    clip-path: inset(0 0 0 var(--split));
+  }
+  .ba-divider {
+    position: absolute; top: 0; bottom: 0;
+    left: var(--split); width: 2px;
+    background: linear-gradient(180deg, rgba(230,57,70,.85), rgba(230,57,70,.4));
+    transform: translateX(-50%);
+    pointer-events: none;
+    box-shadow: 0 0 10px rgba(230,57,70,.5);
+  }
+  .ba-handle {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--accent);
+    color: white; font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 18px rgba(230,57,70,.55), 0 2px 8px rgba(0,0,0,.3);
+    pointer-events: none;
+  }
+  .ba-label {
+    position: absolute; top: 12px;
+    font-size: 10px; font-weight: 700; padding: 4px 9px;
+    border-radius: 4px;
+    background: rgba(10,10,12,.85);
+    color: var(--text);
+    letter-spacing: .04em; text-transform: uppercase;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+  }
+  .ba-label.before { left: 12px; }
+  .ba-label.after  { right: 12px; color: var(--accent-hi); }
+
+  .used-wheel-badge {
+    position: absolute; bottom: 12px; right: 12px;
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 10px 4px 4px;
+    background: rgba(10,10,12,.85);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+  }
+  .used-wheel-badge img {
+    width: 32px; height: 32px; border-radius: 50%;
+    object-fit: contain; background: var(--bg-2);
+    border: 1px solid var(--border-hi);
+  }
+  .used-wheel-badge span {
+    font-size: 10px; font-weight: 700;
+    color: var(--text-2); letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+
+  .magnifier {
+    position: absolute;
+    width: 140px; height: 140px; border-radius: 50%;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 18px rgba(230,57,70,.5), inset 0 0 4px rgba(0,0,0,.4);
+    background-repeat: no-repeat;
+    pointer-events: none;
+    display: none;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+  }
+  .magnifier.active { display: block; }
+
+  kbd.kbd-hint {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    padding: 1px 5px; margin-left: 6px;
+    border-radius: 3px;
+    background: var(--bg-3); border: 1px solid var(--border-hi);
+    color: var(--text-3); vertical-align: middle;
+  }
+
+  /* ---- Result ---- */
+  .result-section { display: none; margin-top: 16px; }
+  .result-section.show { display: block; }
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .compare-card {
+    background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); overflow: hidden;
+  }
+  .compare-card.after { border-color: rgba(230,57,70,.35); }
+  .compare-label {
+    font-size: 11px; font-weight: 600; padding: 8px 12px;
+    color: var(--text-3); border-bottom: 1px solid var(--border);
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .compare-card.after .compare-label { color: var(--accent-hi); }
+  .compare-card img { width: 100%; display: block; }
+  .result-actions { display: flex; gap: 10px; margin-top: 12px; }
+
+  .loading-panel {
+    display: none; align-items: center; justify-content: center;
+    padding: 48px;
+  }
+  .loading-panel.show { display: flex; }
+  /* Soft red pulse — no text, no spinner, just a quiet rhythm */
+  .soft-pulse {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 0 rgba(230,57,70,.7);
+    animation: softPulse 1.6s cubic-bezier(.4,0,.6,1) infinite;
+  }
+  @keyframes softPulse {
+    0%   { transform: scale(.85); box-shadow: 0 0 0 0 rgba(230,57,70,.55); }
+    70%  { transform: scale(1);   box-shadow: 0 0 0 18px rgba(230,57,70,0); }
+    100% { transform: scale(.85); box-shadow: 0 0 0 0 rgba(230,57,70,0); }
+  }
+
+  /* ---- Presets / quality ---- */
+  .preset-row { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .preset-chip {
+    font-size: 11px; font-weight: 600; padding: 6px 11px; border-radius: 100px;
+    background: var(--bg-2); border: 1px solid var(--border); color: var(--text-2);
+    cursor: pointer; transition: all .15s;
+  }
+  .preset-chip:hover { border-color: var(--border-hi); color: var(--text); }
+  .preset-chip.active { background: var(--accent-dim); border-color: rgba(230,57,70,.4); color: var(--accent-hi); }
+
+  .quality-row { display: flex; gap: 4px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .quality-row label { font-size: 11px; color: var(--text-3); font-weight: 600; align-self: center; margin-right: 6px; text-transform: uppercase; letter-spacing: .03em; }
+  .qual-btn {
+    flex: 1; padding: 7px; font-size: 11px; font-weight: 600;
+    background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text-3); cursor: pointer;
+    transition: all .15s;
+  }
+  .qual-btn:hover { color: var(--text-2); }
+  .qual-btn.active { background: var(--accent-dim); border-color: rgba(230,57,70,.4); color: var(--accent-hi); }
+
+  /* ---- Wheel size slider (12-19") ---- */
+  .wheel-size-row {
+    margin-top: 16px; padding: 12px 14px;
+    background: var(--bg-1); border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .wheel-size-label {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 11px; font-weight: 600; color: var(--text-3);
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .wheel-size-value {
+    font-family: 'JetBrains Mono', monospace; font-size: 16px;
+    font-weight: 700; color: var(--accent-hi); text-transform: none;
+    letter-spacing: 0;
+  }
+  .wheel-size-slider-wrap { padding: 4px 9px 0; }   /* 9px = thumb half-width */
+  .wheel-size-row input[type=range] {
+    width: 100%; display: block;
+    -webkit-appearance: none; appearance: none;
+    height: 4px; background: var(--border); border-radius: 2px; outline: none;
+    margin: 0;
+  }
+  .wheel-size-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: none;
+  }
+  .wheel-size-row input[type=range]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%; border: none;
+    background: var(--accent); cursor: pointer;
+  }
+  /* Range labels — only ends, perfectly aligned with the thumb's min/max positions */
+  .wheel-size-range {
+    display: flex; justify-content: space-between;
+    margin-top: 8px; padding: 0;
+    font-size: 10px; font-family: 'JetBrains Mono', monospace;
+    color: var(--text-3); letter-spacing: 0;
+  }
+
+  /* ---- Recent wheels (replaces the curated library) ---- */
+  .recent-wheels { margin-top: 14px; }
+  .recent-wheels-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px; font-size: 11px; font-weight: 600;
+    letter-spacing: .02em; color: var(--text-3); text-transform: uppercase;
+    gap: 8px; flex-wrap: nowrap;
+  }
+  .recent-wheels-head .history-clear {
+    flex-shrink: 0; font-size: 11px; font-weight: 500;
+    color: var(--text-3); background: none; border: none;
+    padding: 4px 8px; cursor: pointer; text-transform: none;
+    letter-spacing: 0;
+  }
+  .recent-wheels-head .history-clear:hover { color: var(--accent-hi); }
+  .recent-wheels-strip {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 7px;
+  }
+  .recent-wheel {
+    aspect-ratio: 1; background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); cursor: pointer; padding: 5px;
+    position: relative; transition: all .15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .recent-wheel:hover { border-color: var(--border-hi); }
+  .recent-wheel.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(230,57,70,.25); }
+  .recent-wheel img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .recent-wheel .recent-x {
+    position: absolute; top: 2px; right: 2px;
+    width: 16px; height: 16px; border-radius: 4px;
+    background: rgba(10,10,12,.85); color: var(--text-2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; cursor: pointer; opacity: 0;
+    transition: opacity .15s;
+  }
+  .recent-wheel:hover .recent-x { opacity: 1; }
+  .recent-wheel .recent-x:hover { color: var(--accent-hi); }
+
+  /* ---- History ---- */
+  .history-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+  .history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .history-head h2 { font-size: 13px; font-weight: 700; letter-spacing: -.01em; }
+  .history-head .history-clear {
+    font-size: 11px; font-weight: 500; color: var(--text-3); cursor: pointer;
+    background: none; border: none; padding: 4px 8px;
+  }
+  .history-head .history-clear:hover { color: var(--accent-hi); }
+  .history-strip {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .history-item {
+    aspect-ratio: 4/3; background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); overflow: hidden; cursor: pointer;
+    position: relative; transition: all .15s;
+  }
+  .history-item:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .history-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .history-item .history-meta {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 5px 8px;
+    background: linear-gradient(transparent, rgba(0,0,0,.85));
+    font-size: 10px; color: var(--text); font-weight: 600;
+    letter-spacing: .02em;
+  }
+  .history-empty {
+    grid-column: 1/-1; padding: 24px; text-align: center; color: var(--text-3);
+    font-size: 12px;
+  }
+
+  footer {
+    text-align: center; padding: 32px 0 0; font-size: 11px; color: var(--text-3);
+  }
+  footer b { color: var(--text-2); font-weight: 600; }
+
+  @media (max-width: 720px) {
+    .upload-grid, .compare-grid { grid-template-columns: 1fr; }
+    .settings-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<!-- Mt. Fuji silhouette — subtle bg ornament, fixed to viewport bottom -->
+<div class="bg-fuji" aria-hidden="true">
+  <svg viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+    <!-- Mountain body — gentle Bezier slopes converging to peak -->
+    <path d="
+      M 0 500
+      L 0 410
+      C 180 405, 360 395, 520 345
+      C 640 308, 720 270, 770 222
+      L 800 168
+      L 815 138
+      L 830 168
+      L 860 222
+      C 910 270, 990 308, 1110 345
+      C 1270 395, 1450 405, 1600 410
+      L 1600 500
+      Z
+    " fill="currentColor"/>
+    <!-- Snow cap — jagged white frosting on the peak -->
+    <path d="
+      M 770 222
+      L 800 168
+      L 815 138
+      L 830 168
+      L 860 222
+      L 850 222
+      L 842 208
+      L 832 215
+      L 824 192
+      L 815 205
+      L 806 188
+      L 797 210
+      L 788 200
+      L 780 218
+      Z
+    " fill="#ffffff" opacity="0.55"/>
+  </svg>
+</div>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-mark">◎</div>
+      <div class="brand-text">
+        <h1>Hrinca's Wheel Changer 9000</h1>
+        <p>WHEEL VISUALIZER TOOL</p>
+      </div>
+    </div>
+    <div class="header-status">
+      <span class="status-dot" id="conn-dot"></span>
+      <span id="conn-text">connecting...</span>
+    </div>
+  </header>
+
+  <!-- STEP 1+2: UPLOAD ASSETS -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-num" id="num-1">1</div>
+      <div class="section-title">Upload assets</div>
+      <div class="section-sub">car + wheel</div>
+    </div>
+    <div class="upload-grid">
+      <!-- Car -->
+      <div class="card" style="padding:0;border:none;background:none">
+        <div class="upload-zone" id="car-zone">
+          <div class="upload-icon">🚗</div>
+          <div class="upload-label">Drop car photo</div>
+          <div class="upload-hint">PNG · JPG · WEBP</div>
+          <input type="file" id="car-input" accept="image/*" hidden>
+        </div>
+      </div>
+      <!-- Wheel -->
+      <div class="card" style="padding:0;border:none;background:none">
+        <div class="upload-zone" id="wheel-zone">
+          <div class="upload-icon">🛞</div>
+          <div class="upload-label">Drop wheel image</div>
+          <div class="upload-hint">any photo — background auto-removed</div>
+          <input type="file" id="wheel-input" accept="image/*" hidden>
+        </div>
+      </div>
+    </div>
+    <!-- Recent wheels — uploaded wheels persisted in localStorage, click to reuse -->
+    <div class="recent-wheels" id="recent-wheels" style="display:none">
+      <div class="recent-wheels-head">
+        <span>Recently uploaded</span>
+        <button class="history-clear" onclick="clearRecentWheels()">Clear</button>
+      </div>
+      <div class="recent-wheels-strip" id="recent-wheels-strip"></div>
+    </div>
+
+    <!-- Wheel size selector — drives tyre ratio + slight overall scale -->
+    <div class="wheel-size-row">
+      <div class="wheel-size-label">
+        <span>Wheel size</span>
+        <span class="wheel-size-value" id="wheel-size-value">17"</span>
+      </div>
+      <div class="wheel-size-slider-wrap">
+        <input type="range" id="wheel-size-slider" min="12" max="19" value="17" step="1"
+               oninput="setWheelSize(this.value)">
+        <div class="wheel-size-range">
+          <span>12"</span>
+          <span>19"</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GENERATE -->
+  <div class="generate-bar">
+    <button class="btn-generate" id="btn-generate" disabled onclick="generate()">⚡ Render Wheels</button>
+    <button class="btn-secondary" onclick="resetAll()">Reset</button>
+  </div>
+  <div class="status-line" id="status">&nbsp;</div>
+
+  <!-- RESULT -->
+  <div class="result-section" id="result-section">
+    <div class="section-head" style="margin-top:8px">
+      <div class="section-num done">✓</div>
+      <div class="section-title">Result</div>
+    </div>
+    <div class="card">
+      <div class="loading-panel" id="loading-panel">
+        <div class="soft-pulse"></div>
+      </div>
+      <div id="compare-wrap" style="display:none">
+        <div class="result-mode-row">
+          <button class="result-mode-btn active" data-mode="slider" onclick="setResultMode('slider')">Slider</button>
+          <button class="result-mode-btn" data-mode="split" onclick="setResultMode('split')">Side-by-side</button>
+          <div style="flex:1"></div>
+          <button class="result-mode-btn" id="btn-magnifier" onclick="toggleMagnifier()" title="Hover to zoom">🔍 Zoom</button>
+        </div>
+
+        <!-- SLIDER mode -->
+        <div class="ba-slider" id="ba-slider">
+          <img class="ba-img ba-before" id="before-img" src="" alt="before">
+          <img class="ba-img ba-after"  id="after-img"  src="" alt="after">
+          <div class="ba-label before">Original</div>
+          <div class="ba-label after">Rendered</div>
+          <div class="ba-divider" id="ba-divider">
+            <div class="ba-handle">⇔</div>
+          </div>
+          <!-- Used-wheel badge — shows which uploaded wheel produced this render -->
+          <div class="used-wheel-badge" id="used-wheel-badge" style="display:none">
+            <img id="used-wheel-img" src="" alt="used wheel">
+            <span>Wheel used</span>
+          </div>
+          <!-- Magnifier lens — follows the cursor when zoom is on -->
+          <div class="magnifier" id="magnifier"></div>
+        </div>
+
+        <!-- SPLIT mode (hidden by default; populated lazily) -->
+        <div class="compare-grid" id="compare-grid" style="display:none">
+          <div class="compare-card">
+            <div class="compare-label">Original</div>
+            <img id="before-img-split" src="" alt="before">
+          </div>
+          <div class="compare-card after">
+            <div class="compare-label">Rendered</div>
+            <img id="after-img-split" src="" alt="after">
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button class="btn-secondary" onclick="downloadResult()">↓ Download <kbd class="kbd-hint">D</kbd></button>
+          <button class="btn-secondary" onclick="rerender()">↻ Re-render <kbd class="kbd-hint">R</kbd></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-section" id="history-section">
+    <div class="history-head">
+      <h2>Recent renders</h2>
+      <button class="history-clear" onclick="clearHistory()">Clear all</button>
+    </div>
+    <div class="history-strip" id="history-strip">
+      <div class="history-empty">Your recent renders will show here</div>
+    </div>
+  </div>
+
+  <footer>
+    <b>Wheel Studio</b> · Car → Wheel → Render · Powered by SDXL + IP-Adapter on local GPU
+  </footer>
+</div>
+
+<script>
+const API = 'http://localhost:3001';
+
+// ---- State ----
+const state = {
+  carImg: null, carDataUrl: null,
+  wheelDataUrl: null, wheelSource: null, // 'upload' | 'library:name'
+  hasMask: false,
+  resultUrl: null,
+};
+
+// Off-screen mask canvas — never shown, just holds the auto-detected mask
+// data so getMaskDataUrl() can export it for the server.
+const maskCanvas = document.createElement('canvas');
+const maskCtx = maskCanvas.getContext('2d');
+
+// ---- Helpers ----
+function setStatus(msg, type='') {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status-line' + (type ? ' ' + type : '');
+}
+
+// Global busy state — drives the top progress bar.
+// Pass true while processing, false when done.
+let _busyCount = 0;
+function setBusy(busy) {
+  _busyCount = Math.max(0, _busyCount + (busy ? 1 : -1));
+  const bar = document.getElementById('progress-bar');
+  if (bar) bar.classList.toggle('active', _busyCount > 0);
+  document.body.classList.toggle('busy', _busyCount > 0);
+}
+
+function fileToDataUrl(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+async function urlToDataUrl(url) {
+  if (url.startsWith('data:')) return url;
+  const blob = await (await fetch(url)).blob();
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
+
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = src;
+  });
+}
+
+// ---- Connection check ----
+async function checkConnection() {
+  try {
+    const res = await fetch(API + '/api/wheels');
+    if (res.ok) {
+      document.getElementById('conn-dot').classList.add('online');
+      document.getElementById('conn-text').textContent = 'server online';
+      return true;
+    }
+  } catch (e) {}
+  document.getElementById('conn-text').textContent = 'server offline';
+  return false;
+}
+
+// ---- Upload zones ----
+function setupUploadZone(zoneId, inputId, onLoad) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  zone.addEventListener('click', () => { if (!zone.classList.contains('has-image')) input.click(); });
+  input.addEventListener('change', e => { if (e.target.files[0]) onLoad(e.target.files[0]); });
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) onLoad(f);
+  });
+}
+
+async function onCarUpload(file) {
+  const dataUrl = await fileToDataUrl(file);
+  state.carDataUrl = dataUrl;
+  state.carImg = await loadImage(dataUrl);
+  const zone = document.getElementById('car-zone');
+  zone.classList.add('has-image');
+  zone.innerHTML = `<span class="zone-tag">Car</span>
+    <button class="zone-remove" onclick="removeCar(event)">✕</button>
+    <img class="upload-preview" src="${dataUrl}">`;
+  initMaskCanvas();
+  updateStepState();
+  setStatus('Ready');
+}
+
+function removeCar(e) {
+  e.stopPropagation();
+  state.carImg = null; state.carDataUrl = null; state.hasMask = false;
+  const zone = document.getElementById('car-zone');
+  zone.classList.remove('has-image');
+  zone.innerHTML = `<div class="upload-icon">🚗</div>
+    <div class="upload-label">Drop car photo</div>
+    <div class="upload-hint">PNG · JPG · WEBP</div>
+    <input type="file" id="car-input" accept="image/*" hidden>`;
+  setupUploadZone('car-zone', 'car-input', onCarUpload);
+  updateStepState();
+}
+
+async function onWheelUpload(file) {
+  const rawDataUrl = await fileToDataUrl(file);
+
+  // Show the original upload immediately; dim it subtly while cleaning runs.
+  const zone = document.getElementById('wheel-zone');
+  zone.classList.add('has-image');
+  zone.innerHTML = `<span class="zone-tag">Wheel</span>
+    <button class="zone-remove" onclick="removeWheel(event)">✕</button>
+    <img class="upload-preview" src="${rawDataUrl}" style="opacity:.55;transition:opacity .3s ease">`;
+  document.querySelectorAll('.recent-wheel').forEach(t => t.classList.remove('selected'));
+  setBusy(true);
+
+  // Run the smart prep tool silently in the background. The user never sees
+  // the cleaned image in the upload preview — only their original photo.
+  try {
+    const res = await fetch(API + '/api/prep-wheel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: rawDataUrl })
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      throw new Error(j.error || 'wheel prep failed');
+    }
+    const data = await res.json();
+    state.wheelDataUrl = data.result;     // cleaned version goes to renderer
+    state.wheelSource = 'upload';
+    state.usedWheelThumb = rawDataUrl;    // ORIGINAL upload → shown in the badge after render
+
+    // Preview = ORIGINAL upload (user sees what they uploaded).
+    // "Extract face" button → run SAM on demand for a tighter face crop.
+    renderWheelZonePreview(rawDataUrl);
+
+    // Remember it for one-click reuse later
+    addRecentWheel(rawDataUrl, data.result);
+
+    setStatus('Ready', 'success');
+  } catch (err) {
+    // Fall back to using the raw upload if prep fails
+    console.warn('Smart prep failed, using raw upload:', err);
+    state.wheelDataUrl = rawDataUrl;
+    state.wheelSource = 'upload';
+    renderWheelZonePreview(rawDataUrl);
+    setStatus('Ready (raw)', 'error');
+  }
+  setBusy(false);
+  updateStepState();
+}
+
+// Renders the wheel-zone preview with a remove (✕) and an "Extract face" button.
+// The Extract-face action calls SAM via /api/extract-face for a tighter crop.
+function renderWheelZonePreview(displayUrl) {
+  const zone = document.getElementById('wheel-zone');
+  zone.classList.add('has-image');
+  zone.innerHTML = `<span class="zone-tag">Wheel</span>
+    <button class="zone-remove" onclick="removeWheel(event)">✕</button>
+    <img class="upload-preview" src="${displayUrl}">
+    <button class="zone-extract-face" onclick="extractWheelFace(event)" title="Crop to just the face using SAM">
+      ◎ Extract face
+    </button>`;
+}
+
+async function extractWheelFace(e) {
+  if (e) e.stopPropagation();
+  if (!state.wheelDataUrl) return;
+  const btn = document.querySelector('.zone-extract-face');
+  if (btn) btn.disabled = true;
+  setBusy(true);
+  const beforeUrl = state.wheelDataUrl;
+  try {
+    const res = await fetch(API + '/api/extract-face', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: state.wheelDataUrl })
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      throw new Error(j.error || 'extract failed');
+    }
+    const data = await res.json();
+
+    // Sanity: did anything actually change?
+    if (data.result === beforeUrl) {
+      console.warn('[face] returned identical image:', data);
+      setStatus('No change', 'error');
+      return;
+    }
+
+    state.wheelDataUrl = data.result;
+    if (state.activeWheelId) {
+      const items = loadRecentWheels();
+      const item = items.find(i => i.id === state.activeWheelId);
+      if (item) { item.cleaned = data.result; saveRecentWheels(items); renderRecentWheels(); }
+    }
+    // Score details logged silently for debugging
+    if (data.picked) console.log('[face] picked:', data.picked);
+    setStatus('Face extracted', 'success');
+  } catch (err) {
+    console.error('Extract face failed:', err);
+    setStatus('Failed', 'error');
+  } finally {
+    setBusy(false);
+    if (btn) btn.disabled = false;
+  }
+}
+
+function removeWheel(e) {
+  e.stopPropagation();
+  state.wheelDataUrl = null; state.wheelSource = null;
+  state.activeWheelId = null;
+  state.usedWheelThumb = null;
+  const zone = document.getElementById('wheel-zone');
+  zone.classList.remove('has-image');
+  zone.innerHTML = `<div class="upload-icon">🛞</div>
+    <div class="upload-label">Drop wheel image</div>
+    <div class="upload-hint">any photo — background auto-removed</div>
+    <input type="file" id="wheel-input" accept="image/*" hidden>`;
+  setupUploadZone('wheel-zone', 'wheel-input', onWheelUpload);
+  document.querySelectorAll('.recent-wheel').forEach(t => t.classList.remove('selected'));
+  updateStepState();
+}
+
+// ---- Recent wheels (localStorage-backed history of previously uploaded wheels) ----
+// Replaces the old curated /api/wheels library — every wheel goes through the
+// upload+prep pipeline once, then gets remembered here for one-click reuse.
+const RECENT_WHEELS_KEY = 'wheelstudio_recent_wheels_v1';
+const RECENT_WHEELS_MAX = 16;
+
+function loadRecentWheels() {
+  try { return JSON.parse(localStorage.getItem(RECENT_WHEELS_KEY) || '[]'); }
+  catch (e) { return []; }
+}
+function saveRecentWheels(items) {
+  try { localStorage.setItem(RECENT_WHEELS_KEY, JSON.stringify(items)); }
+  catch (e) {
+    // Quota exceeded — drop the oldest and try again
+    if (items.length > 1) { items.shift(); saveRecentWheels(items); }
+  }
+}
+function renderRecentWheels() {
+  const items = loadRecentWheels();
+  const section = document.getElementById('recent-wheels');
+  const strip = document.getElementById('recent-wheels-strip');
+  if (!items.length) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+  strip.innerHTML = '';
+  items.slice().reverse().forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'recent-wheel';
+    if (item.id === state.activeWheelId) div.classList.add('selected');
+    div.dataset.id = item.id;
+    div.title = 'Uploaded ' + new Date(item.t).toLocaleDateString();
+    div.innerHTML = `<img src="${item.cleaned}" alt="recent wheel">
+      <span class="recent-x" onclick="removeRecentWheel(event,'${item.id}')">✕</span>`;
+    div.onclick = () => selectRecentWheel(item, div);
+    strip.appendChild(div);
+  });
+}
+function addRecentWheel(originalDataUrl, cleanedDataUrl) {
+  const items = loadRecentWheels();
+  // Dedupe: if the same cleaned PNG already exists, just bump its timestamp
+  const existing = items.find(i => i.cleaned === cleanedDataUrl);
+  let activeId;
+  if (existing) {
+    existing.t = Date.now();
+    activeId = existing.id;
+  } else {
+    activeId = 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    items.push({
+      id: activeId,
+      t: Date.now(),
+      original: originalDataUrl,
+      cleaned: cleanedDataUrl,
+    });
+    while (items.length > RECENT_WHEELS_MAX) items.shift();
+  }
+  state.activeWheelId = activeId;
+  saveRecentWheels(items);
+  renderRecentWheels();
+}
+function removeRecentWheel(e, id) {
+  e.stopPropagation();
+  const items = loadRecentWheels().filter(i => i.id !== id);
+  saveRecentWheels(items);
+  renderRecentWheels();
+}
+function clearRecentWheels() {
+  if (!confirm('Clear all recently uploaded wheels?')) return;
+  localStorage.removeItem(RECENT_WHEELS_KEY);
+  renderRecentWheels();
+}
+function selectRecentWheel(item, el) {
+  // Highlight selection
+  document.querySelectorAll('.recent-wheel').forEach(t => t.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+  state.activeWheelId = item.id;
+
+  // Show the ORIGINAL as the wheel zone preview (what the user uploaded)
+  // and use the CLEANED version for rendering.
+  state.wheelDataUrl = item.cleaned;
+  state.wheelSource = 'recent:' + item.id;
+  state.usedWheelThumb = item.original;
+
+  renderWheelZonePreview(item.original);
+
+  updateStepState();
+  setStatus('Ready', 'success');
+}
+
+// ---- Canvas / mask ----
+// ---- Mask canvas (off-screen only) ----
+// Sized once the car loads; the auto-detector writes into it via
+// applyMaskFromDataUrl, and the render call exports it via getMaskDataUrl.
+function initMaskCanvas() {
+  if (!state.carImg) return;
+  maskCanvas.width = state.carImg.naturalWidth;
+  maskCanvas.height = state.carImg.naturalHeight;
+  maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+  state.hasMask = false;
+}
+
+function getMaskDataUrl() {
+  // Convert maskCanvas (opaque pixels = wheel area, transparent = background)
+  // into a black/white PNG: white = mask area, black = background.
+  const exp = document.createElement('canvas');
+  exp.width = maskCanvas.width; exp.height = maskCanvas.height;
+  const ec = exp.getContext('2d');
+  ec.fillStyle = 'black';
+  ec.fillRect(0, 0, exp.width, exp.height);
+  const tmp = document.createElement('canvas');
+  tmp.width = maskCanvas.width; tmp.height = maskCanvas.height;
+  const tc = tmp.getContext('2d');
+  tc.drawImage(maskCanvas, 0, 0);
+  tc.globalCompositeOperation = 'source-in';
+  tc.fillStyle = 'white';
+  tc.fillRect(0, 0, tmp.width, tmp.height);
+  ec.drawImage(tmp, 0, 0);
+  return exp.toDataURL('image/png');
+}
+
+function applyMaskFromDataUrl(dataUrl) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+      maskCtx.drawImage(img, 0, 0, maskCanvas.width, maskCanvas.height);
+      state.hasMask = true;
+      updateStepState();
+      res();
+    };
+    img.src = dataUrl;
+  });
+}
+
+function clearMask() {
+  maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+  state.hasMask = false;
+  updateStepState();
+}
+
+// ---- Auto-detect (runs the YOLOv11 wheel detector on the car) ----
+async function autoDetect() {
+  if (!state.carImg) return;
+  setBusy(true);
+  try {
+    const res = await fetch(API + '/api/automask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ carImage: state.carDataUrl })
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      throw new Error(j.error || 'detection failed');
+    }
+    const data = await res.json();
+    await applyMaskFromDataUrl(data.mask);
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ---- Settings ----
+// Only one user-facing knob: wheel size (12–19 inches). Everything else uses
+// scene-aware server defaults (tyre, colour match, shadows, lighting).
+state.wheelSize = 17;
+
+function setWheelSize(v) {
+  state.wheelSize = parseInt(v, 10);
+  document.getElementById('wheel-size-value').textContent = state.wheelSize + '"';
+}
+
+function collectSettings() {
+  return {
+    quality: 'standard',
+    wheelSize: state.wheelSize,
+  };
+}
+
+// ---- History (localStorage) ----
+const HISTORY_KEY = 'wheelstudio_history_v1';
+const HISTORY_MAX = 8;
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) { return []; }
+}
+function saveHistory(items) {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items)); } catch (e) {
+    // Quota exceeded — drop oldest and try again
+    if (items.length > 1) { items.shift(); saveHistory(items); }
+  }
+}
+
+function renderHistory() {
+  const items = loadHistory();
+  const strip = document.getElementById('history-strip');
+  if (!items.length) {
+    strip.innerHTML = '<div class="history-empty">Your recent renders will show here</div>';
+    return;
+  }
+  strip.innerHTML = '';
+  items.slice().reverse().forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    div.innerHTML =
+      `<img src="${item.thumb}" alt="render ${i}">` +
+      `<div class="history-meta">${item.label}</div>`;
+    div.onclick = () => loadFromHistory(item);
+    strip.appendChild(div);
+  });
+}
+
+function loadFromHistory(item) {
+  state.resultUrl = item.full;
+  showResultImages(item.before, item.full);
+  // History items don't carry which wheel was used — hide the badge
+  document.getElementById('used-wheel-badge').style.display = 'none';
+  document.getElementById('result-section').classList.add('show');
+  document.getElementById('loading-panel').classList.remove('show');
+  document.getElementById('compare-wrap').style.display = 'block';
+  document.getElementById('ba-slider').style.setProperty('--split', '50%');
+  document.getElementById('result-section').scrollIntoView({ behavior: 'smooth' });
+  setStatus('Restored from history', 'success');
+}
+
+// Populate both slider and split images so toggling between modes is instant.
+function showResultImages(beforeUrl, afterUrl) {
+  document.getElementById('before-img').src = beforeUrl;
+  document.getElementById('after-img').src = afterUrl;
+  document.getElementById('before-img-split').src = beforeUrl;
+  document.getElementById('after-img-split').src = afterUrl;
+}
+
+function clearHistory() {
+  if (!confirm('Clear all history?')) return;
+  localStorage.removeItem(HISTORY_KEY);
+  renderHistory();
+}
+
+async function makeThumbnail(dataUrl, maxSide = 320) {
+  const img = await loadImage(dataUrl);
+  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * scale);
+  c.height = Math.round(img.naturalHeight * scale);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.75);
+}
+
+async function pushToHistory(afterDataUrl, beforeDataUrl, settings) {
+  const items = loadHistory();
+  // Build a short label from the settings
+  const presetMatch = Object.entries(PRESETS).find(([_, p]) =>
+    p.fitment === settings.fitment && p.tires === settings.tires &&
+    p.finish === settings.finish && p.size === settings.size);
+  const label = presetMatch ? presetMatch[1].label : `${settings.size}" ${settings.finish}`;
+
+  const [thumb, before] = await Promise.all([
+    makeThumbnail(afterDataUrl, 360),
+    makeThumbnail(beforeDataUrl, 240),
+  ]);
+  items.push({
+    t: Date.now(),
+    label,
+    settings,
+    thumb,
+    before,
+    full: afterDataUrl,
+  });
+  while (items.length > HISTORY_MAX) items.shift();
+  saveHistory(items);
+  renderHistory();
+}
+
+// ---- Step state ----
+function updateStepState() {
+  const s1 = !!state.carImg && !!state.wheelDataUrl;
+  document.getElementById('num-1').classList.toggle('done', !!state.carImg || !!state.wheelDataUrl);
+  // Render is enabled as soon as car + wheel are both loaded.
+  // If no mask exists when Render is clicked, auto-detect runs first.
+  document.getElementById('btn-generate').disabled = !s1;
+}
+
+// ---- Generate ----
+async function generate() {
+  if (!state.carImg || !state.wheelDataUrl) return;
+
+  // Step 1: if no mask painted yet, run the wheel detector automatically.
+  // The YOLOv11 model handles most car shots reliably, so a one-click render
+  // becomes: upload car → upload wheel → Render.
+  if (!state.hasMask) {
+    document.getElementById('btn-generate').disabled = true;
+    try {
+      await autoDetect();
+    } catch (e) {
+      setStatus('Detection failed', 'error');
+      setBusy(false);
+      document.getElementById('btn-generate').disabled = false;
+      return;
+    }
+    if (!state.hasMask) {
+      setStatus('No wheels found', 'error');
+      setBusy(false);
+      document.getElementById('btn-generate').disabled = false;
+      return;
+    }
+  }
+
+  document.getElementById('result-section').classList.add('show');
+  document.getElementById('loading-panel').classList.add('show');
+  document.getElementById('compare-wrap').style.display = 'none';
+  document.getElementById('btn-generate').disabled = true;
+  setBusy(true);
+  setStatus('Working...');
+  document.getElementById('result-section').scrollIntoView({ behavior: 'smooth' });
+
+  try {
+    const res = await fetch(API + '/api/render', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        carImage: state.carDataUrl,
+        maskImage: getMaskDataUrl(),
+        wheelImage: state.wheelDataUrl,
+        settings: collectSettings(),
+      })
+    });
+    if (!res.ok) {
+      let msg = 'Error ' + res.status;
+      try { const j = await res.json(); msg = j.error || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    state.resultUrl = URL.createObjectURL(blob);
+    showResultImages(state.carDataUrl, state.resultUrl);
+    document.getElementById('loading-panel').classList.remove('show');
+    document.getElementById('compare-wrap').style.display = 'block';
+    document.getElementById('ba-slider').style.setProperty('--split', '50%');
+
+    // Show the "wheel used" badge with the actual uploaded design
+    const usedSrc = state.usedWheelThumb || state.wheelDataUrl;
+    if (usedSrc) {
+      document.getElementById('used-wheel-img').src = usedSrc;
+      document.getElementById('used-wheel-badge').style.display = 'flex';
+    }
+    setStatus('Ready', 'success');
+    // Save to history (data URL so it survives across blob URL revocation)
+    try {
+      const afterDataUrl = await urlToDataUrl(state.resultUrl);
+      await pushToHistory(afterDataUrl, state.carDataUrl, collectSettings());
+    } catch (e) { console.warn('History save skipped:', e); }
+  } catch (err) {
+    document.getElementById('loading-panel').classList.remove('show');
+    document.getElementById('result-section').classList.remove('show');
+    setStatus('Failed', 'error');
+  }
+  setBusy(false);
+  document.getElementById('btn-generate').disabled = false;
+}
+
+function rerender() {
+  document.getElementById('result-section').classList.remove('show');
+  generate();
+}
+
+function downloadResult() {
+  if (!state.resultUrl) return;
+  const a = document.createElement('a');
+  a.download = 'wheel-studio-render.png';
+  a.href = state.resultUrl;
+  a.click();
+}
+
+function resetAll() {
+  removeCar({ stopPropagation(){} });
+  if (state.wheelSource === 'upload') removeWheel({ stopPropagation(){} });
+  document.querySelectorAll('.recent-wheel').forEach(t => t.classList.remove('selected'));
+  state.wheelDataUrl = null; state.wheelSource = null;
+  state.resultUrl = null;
+  state.activeWheelId = null;
+  state.usedWheelThumb = null;
+  document.getElementById('result-section').classList.remove('show');
+  updateStepState();
+  setStatus('Reset');
+}
+
+// ============================================================
+// Result polish: slider, magnifier, used-wheel badge, modes
+// ============================================================
+
+state.resultMode = 'slider';   // 'slider' | 'split'
+state.magnifierOn = false;
+state.usedWheelThumb = null;
+state.activeWheelId = null;
+
+function setResultMode(mode) {
+  state.resultMode = mode;
+  document.querySelectorAll('.result-mode-btn[data-mode]')
+    .forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.getElementById('ba-slider').style.display = (mode === 'slider') ? 'block' : 'none';
+  document.getElementById('compare-grid').style.display = (mode === 'split') ? 'grid' : 'none';
+}
+
+function toggleMagnifier() {
+  state.magnifierOn = !state.magnifierOn;
+  const btn = document.getElementById('btn-magnifier');
+  btn.classList.toggle('active', state.magnifierOn);
+  if (!state.magnifierOn) document.getElementById('magnifier').classList.remove('active');
+}
+
+// Wire the before/after slider drag (one-time setup)
+(function setupBaSlider() {
+  const slider = document.getElementById('ba-slider');
+  if (!slider) return;
+  let dragging = false;
+  const setSplit = (clientX) => {
+    const rect = slider.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    slider.style.setProperty('--split', pct + '%');
+  };
+  slider.addEventListener('mousedown', e => { dragging = true; setSplit(e.clientX); });
+  window.addEventListener('mousemove', e => { if (dragging) setSplit(e.clientX); });
+  window.addEventListener('mouseup',   () => dragging = false);
+  slider.addEventListener('touchstart', e => { dragging = true; setSplit(e.touches[0].clientX); }, { passive: true });
+  slider.addEventListener('touchmove',  e => { if (dragging) setSplit(e.touches[0].clientX); }, { passive: true });
+  slider.addEventListener('touchend',   () => dragging = false);
+})();
+
+// Magnifier — follows the cursor over the slider, shows the AFTER image at 2.2× zoom
+(function setupMagnifier() {
+  const slider = document.getElementById('ba-slider');
+  const lens   = document.getElementById('magnifier');
+  if (!slider || !lens) return;
+  const ZOOM = 2.2;
+  const LENS = 140; // matches CSS
+
+  const update = (e) => {
+    if (!state.magnifierOn) { lens.classList.remove('active'); return; }
+    const after = document.getElementById('after-img');
+    if (!after || !after.src) return;
+    const rect = slider.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
+      lens.classList.remove('active');
+      return;
+    }
+    const bgW = rect.width * ZOOM;
+    const bgH = rect.height * ZOOM;
+    lens.style.left = x + 'px';
+    lens.style.top = y + 'px';
+    lens.style.backgroundImage = `url(${after.src})`;
+    lens.style.backgroundSize = `${bgW}px ${bgH}px`;
+    lens.style.backgroundPosition = `${-(x * ZOOM - LENS / 2)}px ${-(y * ZOOM - LENS / 2)}px`;
+    lens.classList.add('active');
+  };
+  slider.addEventListener('mousemove', update);
+  slider.addEventListener('mouseleave', () => lens.classList.remove('active'));
+})();
+
+// Keyboard shortcuts — R render, D download, Esc reset
+window.addEventListener('keydown', e => {
+  // Ignore when typing in an input
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'r') {
+    e.preventDefault();
+    if (!document.getElementById('btn-generate').disabled) generate();
+  } else if (k === 'd') {
+    e.preventDefault();
+    if (state.resultUrl) downloadResult();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    if (state.magnifierOn) { toggleMagnifier(); return; }
+    if (document.getElementById('result-section').classList.contains('show')) {
+      document.getElementById('result-section').classList.remove('show');
+    }
+  }
+});
+
+// ---- Init ----
+setupUploadZone('car-zone', 'car-input', onCarUpload);
+setupUploadZone('wheel-zone', 'wheel-input', onWheelUpload);
+checkConnection();
+renderRecentWheels();
+renderHistory();
+updateStepState();
+</script>
+</body>
+</html>

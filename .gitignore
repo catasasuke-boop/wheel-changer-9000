@@ -1,0 +1,82 @@
+# ============================================================
+# Wheel Changer 9000 — .gitignore
+# ============================================================
+# This repo intentionally ships ONLY the source code.
+# Datasets, model weights, runtimes, and personal files stay local.
+
+# --- Model weights (huge; user must download/train separately) ---
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+*.bin
+sam_*.pth
+yolo*.pt
+wheel_detector.pt
+
+# --- Embedded runtimes (multi-GB Windows-portable installs) ---
+ComfyUI_windows_portable_nvidia/
+ComfyUI_windows_portable/
+ComfyUI/
+ComfyUI_IPAdapter_plus/
+
+# --- Training datasets and outputs (may contain scraped/copyrighted imagery) ---
+Wheel_Lora/
+Wheels/
+car_pics/
+datasets/
+runs/
+training_data/
+output/
+outputs/
+results/
+
+# --- Node ---
+node_modules/
+npm-debug.log
+yarn-error.log
+package-lock.json
+# (re-include the lockfile only if you want pinned installs in CI)
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.python-version
+
+# --- Tooling / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+.claude/
+.DS_Store
+Thumbs.db
+
+# --- Personal / temporary local files ---
+*.log
+*.tmp
+_*.jpg
+_*.png
+_*.webp
+_*.txt
+cv_photo.jpg
+_cv_photo_*
+
+# --- Sample outputs (keep just the demo image referenced in README) ---
+test_outputs/
+generated/
+demo_runs/
+
+# --- Secrets ---
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+secrets.json
