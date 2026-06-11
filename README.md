@@ -115,18 +115,6 @@ This project has heavy external dependencies (multi-GB model weights, a ComfyUI 
   - YOLOv11 wheel detector: train your own with `train_wheel_detector.py` on a labelled wheel dataset, or substitute a vehicle-part YOLO model and point `wheel_detector.py` at it
 - Edit `PYTHON_EXE` at the top of `server.js` to point at your Python venv
 
-### Start
-
-```bash
-npm install
-# Windows:
-./launch-studio.bat
-# or directly:
-node server.js
-```
-
-Then open `wheel-studio.html` in your browser.
-
 ---
 
 ## What's NOT in this repo (and why)
